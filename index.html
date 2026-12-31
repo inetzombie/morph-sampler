@@ -1,0 +1,300 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+  <meta name="theme-color" content="#0b0d12">
+  <title>Morph Sampler — Offline Audio Instrument</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body data-skin="copper">
+  <header class="topbar">
+    <div class="brand">
+      <h1>Morph<span>Sampler</span></h1>
+      <span id="statusBadge" class="badge">OFFLINE READY</span>
+    </div>
+    <div class="skinBar">
+      <button class="chip on" data-skin-btn="copper" title="Copper palette">Cu</button>
+      <button class="chip" data-skin-btn="obsidian" title="Rainbow Obsidian palette">Obs</button>
+      <button class="chip" data-skin-btn="cherenkov" title="Cherenkov Blue palette">Ch</button>
+      <button id="livingToggle" class="chip on" title="Toggle Skin Lab living-pixel waveform">PX</button>
+    </div>
+  </header>
+
+  <section class="stage">
+    <canvas id="waveCanvas" width="360" height="84"></canvas>
+    <div class="stageMeta">
+      <span id="activeName">No sample loaded</span>
+      <span id="activeInfo">Load WAV/MP3 or record mic</span>
+      <span id="midiStatus" class="midiTag">MIDI: --</span>
+    </div>
+  </section>
+
+  <nav class="tabs" role="tablist">
+    <button class="tab on" data-tab="sound">Sound</button>
+    <button class="tab" data-tab="keys">Keys</button>
+    <button class="tab" data-tab="pads">Pads</button>
+    <button class="tab" data-tab="melody">Melody</button>
+    <button class="tab" data-tab="morph">Morph</button>
+    <button class="tab" data-tab="seq">Seq</button>
+  </nav>
+
+  <main>
+    <!-- SOUND TAB -->
+    <section id="tab-sound" class="panel on">
+      <div class="row">
+        <label class="btn primary fileBtn">
+          Load Audio
+          <input id="fileInput" type="file" accept="audio/*,.wav,.mp3,.ogg,.m4a,.flac,.webm" multiple hidden>
+        </label>
+        <button id="recBtn" class="btn">Record Mic</button>
+        <button id="playActiveBtn" class="btn">Play</button>
+      </div>
+
+      <div class="card">
+        <div class="cardHead">
+          <strong>Convert &amp; Export Active Sample</strong>
+          <select id="mp3Bitrate" class="miniSel">
+            <option value="128">128 kbps</option>
+            <option value="192">192 kbps</option>
+            <option value="96">96 kbps</option>
+          </select>
+        </div>
+        <div class="row">
+          <button id="exportWavBtn" class="btn">Export WAV</button>
+          <button id="exportMp3Btn" class="btn accent">Convert to MP3</button>
+        </div>
+        <div id="exportStatus" class="hint">100% local in-browser encoding. Audio never leaves your phone.</div>
+      </div>
+
+      <div class="card">
+        <div class="cardHead">
+          <strong>Sample Library (IndexedDB)</strong>
+          <span id="libCount" class="mut">0</span>
+        </div>
+        <div id="sampleList" class="sampleList">
+          <div class="empty">Drop or load WAV/MP3/OGG/M4A files, or record from mic.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- KEYS TAB -->
+    <section id="tab-keys" class="panel">
+      <div class="card">
+        <div class="cardHead">
+          <strong>Pitch &amp; Sustain Loop</strong>
+          <span id="pitchReadout" class="accentText">--</span>
+        </div>
+        <div class="row tight">
+          <label class="chk"><input id="loopToggle" type="checkbox"> Sustain Loop</label>
+          <button id="autoLoopBtn" class="btn sm">Auto Loop</button>
+          <button id="octDownBtn" class="btn sm">Oct -</button>
+          <span id="octLabel" class="octTag">C3–B4</span>
+          <button id="octUpBtn" class="btn sm">Oct +</button>
+        </div>
+        <div class="sliders2">
+          <label>Loop Start <span id="loopStartVal">0.00s</span>
+            <input id="loopStart" type="range" min="0" max="1" step="0.001" value="0.25">
+          </label>
+          <label>Loop End <span id="loopEndVal">0.00s</span>
+            <input id="loopEnd" type="range" min="0" max="1" step="0.001" value="0.75">
+          </label>
+        </div>
+        <div class="sliders4">
+          <label>Atk <input id="adsrA" type="range" min="0.002" max="0.5" step="0.002" value="0.008"></label>
+          <label>Dec <input id="adsrD" type="range" min="0.01" max="1.0" step="0.01" value="0.15"></label>
+          <label>Sus <input id="adsrS" type="range" min="0.05" max="1.0" step="0.01" value="0.85"></label>
+          <label>Rel <input id="adsrR" type="range" min="0.02" max="1.5" step="0.01" value="0.18"></label>
+        </div>
+      </div>
+
+      <div class="keyboardWrap">
+        <div id="pianoKeyboard" class="keyboard" aria-label="Multi-touch piano keyboard"></div>
+      </div>
+    </section>
+
+    <!-- PADS TAB -->
+    <section id="tab-pads" class="panel">
+      <div class="card">
+        <div class="cardHead">
+          <strong>Auto-Slicer &amp; Classifier</strong>
+          <span id="sliceCount" class="accentText">0 slices</span>
+        </div>
+        <div class="row tight">
+          <label class="grow">Sensitivity <span id="sensVal">55%</span>
+            <input id="sliceSens" type="range" min="0.1" max="0.95" step="0.05" value="0.55">
+          </label>
+          <button id="resliceBtn" class="btn sm accent">Re-Slice</button>
+        </div>
+        <div class="sliders2">
+          <label>Pad Start <span id="padStartVal">0.00s</span>
+            <input id="padStart" type="range" min="0" max="1" step="0.001" value="0">
+          </label>
+          <label>Pad End <span id="padEndVal">0.00s</span>
+            <input id="padEnd" type="range" min="0" max="1" step="0.001" value="1">
+          </label>
+        </div>
+      </div>
+
+      <div id="padGrid" class="padGrid" aria-label="4x4 multi-touch drum pads"></div>
+    </section>
+
+    <!-- MELODY TAB -->
+    <section id="tab-melody" class="panel">
+      <div class="card">
+        <div class="cardHead">
+          <strong>Melody → Notes (Offline YIN)</strong>
+          <span id="melodyCount" class="accentText">0 notes</span>
+        </div>
+        <div class="row">
+          <button id="transcribeBtn" class="btn primary">Transcribe Active</button>
+          <button id="replayMelodyBtn" class="btn accent">Replay w/ Instrument</button>
+        </div>
+        <div class="row tight" style="margin-top:8px">
+          <label class="grow">Replay Sound
+            <select id="melodyInstrSel" class="fullSel"></select>
+          </label>
+          <button id="sendMelodySeqBtn" class="btn sm">To Seq</button>
+        </div>
+        <div id="melodyNotes" class="noteChips">
+          <div class="empty">Load a monophonic melody and tap Transcribe.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- MORPH & FX TAB -->
+    <section id="tab-morph" class="panel">
+      <div class="card">
+        <div class="cardHead">
+          <strong>Combine &amp; Morph Two Sounds</strong>
+        </div>
+        <div class="sliders2">
+          <label>Source A <select id="morphA" class="fullSel"></select></label>
+          <label>Source B <select id="morphB" class="fullSel"></select></label>
+        </div>
+        <div class="row tight" style="margin-top:8px">
+          <button class="chip on" data-morph-mode="spectral">Spectral</button>
+          <button class="chip" data-morph-mode="crossfade">Crossfade</button>
+          <button class="chip" data-morph-mode="granular">Granular</button>
+          <button class="chip" data-morph-mode="fxonly">FX Only (A)</button>
+        </div>
+
+        <div id="morphCtrlSpectral" class="morphGroup">
+          <label>Spectral Morph (A → B) <span id="spectralVal">50%</span>
+            <input id="spectralMix" type="range" min="0" max="1" step="0.02" value="0.5">
+          </label>
+        </div>
+
+        <div id="morphCtrlCrossfade" class="morphGroup hidden">
+          <label>Crossfade Mix <span id="xfadeVal">50%</span>
+            <input id="xfadeMix" type="range" min="0" max="1" step="0.02" value="0.5">
+          </label>
+          <label class="chk"><input id="xfadeSweep" type="checkbox" checked> Time-sweep A→B</label>
+        </div>
+
+        <div id="morphCtrlGranular" class="morphGroup hidden">
+          <div class="sliders2">
+            <label>Grain <span id="gSizeVal">70ms</span>
+              <input id="gSize" type="range" min="20" max="200" step="5" value="70">
+            </label>
+            <label>Density <span id="gDensVal">24/s</span>
+              <input id="gDens" type="range" min="6" max="50" step="2" value="24">
+            </label>
+            <label>Position <span id="gPosVal">35%</span>
+              <input id="gPos" type="range" min="0" max="1" step="0.02" value="0.35">
+            </label>
+            <label>Spray <span id="gSprayVal">25%</span>
+              <input id="gSpray" type="range" min="0" max="0.8" step="0.02" value="0.25">
+            </label>
+          </div>
+          <label>A / B Grain Mix <span id="gMixVal">50%</span>
+            <input id="gMix" type="range" min="0" max="1" step="0.02" value="0.5">
+          </label>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="cardHead">
+          <strong>FX Chain</strong>
+          <label class="chk"><input id="fxReverse" type="checkbox"> Reverse</label>
+        </div>
+        <div class="sliders2">
+          <label>Pitch <span id="fxPitchVal">0 st</span>
+            <input id="fxPitch" type="range" min="-12" max="12" step="1" value="0">
+          </label>
+          <label>Bitcrush <span id="fxBitsVal">16-bit</span>
+            <input id="fxBits" type="range" min="4" max="16" step="1" value="16">
+          </label>
+          <label>Filter
+            <select id="fxFilterType" class="fullSel">
+              <option value="off">Off</option>
+              <option value="lowpass">Lowpass</option>
+              <option value="highpass">Highpass</option>
+            </select>
+          </label>
+          <label>Cutoff <span id="fxCutoffVal">4000 Hz</span>
+            <input id="fxCutoff" type="range" min="150" max="12000" step="50" value="4000">
+          </label>
+        </div>
+        <label>Reverb Wet <span id="fxReverbVal">0%</span>
+          <input id="fxReverb" type="range" min="0" max="0.85" step="0.05" value="0">
+        </label>
+        <div class="row" style="margin-top:8px">
+          <button id="previewMorphBtn" class="btn">Preview</button>
+          <button id="renderMorphBtn" class="btn primary">Render New Sample</button>
+        </div>
+        <div id="morphStatus" class="hint">Rendered sound is added to your library for Keys, Pads &amp; Seq.</div>
+      </div>
+    </section>
+
+    <!-- SEQUENCER TAB -->
+    <section id="tab-seq" class="panel">
+      <div class="card">
+        <div class="row tight">
+          <button id="seqPlayBtn" class="btn primary sm">Play Pat</button>
+          <button id="seqSongBtn" class="btn accent sm">Play Song</button>
+          <button id="seqStopBtn" class="btn sm">Stop</button>
+          <label class="inlineNum">BPM <input id="seqBpm" type="number" min="50" max="200" value="116"></label>
+          <label class="inlineNum">Swg <input id="seqSwing" type="number" min="0" max="50" value="12">%</label>
+        </div>
+        <div class="row tight" style="margin-top:6px">
+          <div class="patBtns">
+            <button class="chip on" data-pat="A">A</button>
+            <button class="chip" data-pat="B">B</button>
+            <button class="chip" data-pat="C">C</button>
+            <button class="chip" data-pat="D">D</button>
+          </div>
+          <label class="grow inlineTxt">Chain <input id="songChain" type="text" value="A A B A" aria-label="Pattern chain"></label>
+        </div>
+        <div class="row tight" style="margin-top:6px">
+          <button id="genBeatBtn" class="btn sm">Make Beat</button>
+          <button id="genMelodyBtn" class="btn sm">Make Melody</button>
+          <button id="clearPatBtn" class="btn sm">Clear</button>
+        </div>
+      </div>
+
+      <div id="seqGrid" class="seqGrid"></div>
+
+      <div class="card">
+        <div class="cardHead">
+          <strong>Song Mixdown Export</strong>
+          <span id="mixStatus" class="mut">Offline render</span>
+        </div>
+        <div class="row">
+          <button id="exportSongWavBtn" class="btn">Export Song WAV</button>
+          <button id="exportSongMp3Btn" class="btn accent">Export Song MP3</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <span>Morph Sampler &middot; 100% Offline PWA &middot; MP3 via LAME (LGPL-3.0)</span>
+  </footer>
+
+  <script src="./vendor/lamejs.iife.js"></script>
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

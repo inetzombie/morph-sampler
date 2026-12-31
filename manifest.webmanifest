@@ -1,0 +1,40 @@
+{
+  "name": "Morph Sampler",
+  "short_name": "Morph",
+  "description": "Offline phone-first audio sampler, slicer, spectral morpher, melody transcriber & sequencer.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0b0d12",
+  "theme_color": "#0b0d12",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ],
+  "share_target": {
+    "action": "./?share-target=1",
+    "method": "POST",
+    "enctype": "multipart/form-data",
+    "params": {
+      "files": [
+        {
+          "name": "audio",
+          "accept": [
+            "audio/*",
+            ".wav",
+            ".mp3",
+            ".ogg",
+            ".m4a",
+            ".flac",
+            ".webm"
+          ]
+        }
+      ]
+    }
+  }
+}
